@@ -298,7 +298,7 @@ const AddressModal = ({ isOpen, close, userId, token, onAddressesChange }) => {
                                     {addresses.length === 0 ? (
                                         <div className="col-span-full text-center py-8 text-gray-500">
                                             <MdLocationOn className="mx-auto text-4xl mb-2 text-gray-300" />
-                                            <p>No addresses found. Add your first address!</p>
+                                            <p>No addresses found. Add your address!</p>
                                         </div>
                                     ) : (
                                         addresses.map((address) => (

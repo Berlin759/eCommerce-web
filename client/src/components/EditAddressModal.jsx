@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useSelector } from "react-redux";
 import { motion } from "framer-motion";
-import { FaTimes } from "react-icons/fa";
+import { FaTimes, FaTrash } from "react-icons/fa";
 import toast from "react-hot-toast";
 import api from "../api/axiosInstance";
 import { serverUrl } from "../../config";
@@ -40,6 +40,31 @@ const EditAddressModal = ({ address = {}, onClose, onSuccess }) => {
     }, [userInfo]);
 
     const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+
+    const handleDelete = async () => {
+        if (!window.confirm("Are you sure you want to delete this address?")) {
+            return;
+        }
+        setDeleting(true);
+        try {
+            const res = await api.delete(`${serverUrl}/api/user/addresses/${address._id}`);
+            if (res.data.success) {
+                toast.success("Address deleted successfully!");
+                if (onSuccess) {
+                    await onSuccess();
+                }
+                onClose();
+            } else {
+                toast.error(res.data.message || "Failed to delete address");
+            }
+        } catch (error) {
+            console.error("Error deleting address:", error);
+            toast.error(error.response?.data?.message || "Failed to delete address");
+        } finally {
+            setDeleting(false);
+        }
+    };
 
     const handleTypeChange = (e) => {
         const val = e.target.value;
@@ -288,17 +313,28 @@ const EditAddressModal = ({ address = {}, onClose, onSuccess }) => {
 
                     {/* Actions */}
                     <div className="flex gap-3 pt-4">
+                        {isEdit && (
+                            <button
+                                type="button"
+                                onClick={handleDelete}
+                                disabled={deleting || saving}
+                                className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center gap-1.5 text-sm font-medium"
+                            >
+                                <FaTrash className="text-xs" />
+                                {deleting ? "Deleting..." : "Delete"}
+                            </button>
+                        )}
                         <button
                             type="button"
                             onClick={onClose}
-                            className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors"
+                            className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 transition-colors text-sm font-medium"
                         >
                             Cancel
                         </button>
                         <button
                             type="submit"
-                            disabled={saving}
-                            className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50"
+                            disabled={saving || deleting}
+                            className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm font-medium"
                         >
                             {saving
                                 ? isEdit

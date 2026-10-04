@@ -14,6 +14,7 @@ import {
     FaCog,
     FaHeart,
     FaEdit,
+    FaTrash,
     FaMapMarkerAlt,
     FaShieldAlt,
     FaCamera,
@@ -37,6 +38,7 @@ const Profile = () => {
     const [openEdit, setOpenEdit] = useState(false);
     const [openUpload, setOpenUpload] = useState(false);
     const [openAddressEdit, setOpenAddressEdit] = useState(null); // address object or null ({})
+    const [deletingAddressId, setDeletingAddressId] = useState(null);
     const [activeTab, setActiveTab] = useState("profile");
 
     const fetchUserProfile = async () => {
@@ -49,6 +51,27 @@ const Profile = () => {
             console.error("Error fetching profile:", error);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleDeleteAddress = async (addressId) => {
+        if (!window.confirm("Are you sure you want to delete this address?")) {
+            return;
+        }
+        setDeletingAddressId(addressId);
+        try {
+            const response = await api.delete(`${serverUrl}/api/user/addresses/${addressId}`);
+            if (response.data.success) {
+                toast.success(response.data.message || "Address deleted successfully");
+                await fetchUserProfile();
+            } else {
+                toast.error(response.data.message || "Failed to delete address");
+            }
+        } catch (error) {
+            console.error("Error deleting address:", error);
+            toast.error(error.response?.data?.message || "Failed to delete address");
+        } finally {
+            setDeletingAddressId(null);
         }
     };
 
@@ -253,12 +276,21 @@ const Profile = () => {
                                                     </div>
                                                 </div>
 
-                                                <div className="flex flex-col gap-2">
+                                                <div className="flex items-center gap-2 shrink-0">
                                                     <button
                                                         onClick={() => setOpenAddressEdit(addr)}
-                                                        className="px-3 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 text-sm font-medium"
+                                                        className="px-3 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 text-sm font-medium flex items-center gap-1.5 transition"
                                                     >
+                                                        <FaEdit className="text-xs" />
                                                         Edit
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleDeleteAddress(addr._id)}
+                                                        disabled={deletingAddressId === addr._id}
+                                                        className="px-3 py-2 bg-red-600 text-white rounded hover:bg-red-700 disabled:opacity-50 text-sm font-medium flex items-center gap-1.5 transition"
+                                                    >
+                                                        <FaTrash className="text-xs" />
+                                                        {deletingAddressId === addr._id ? "Deleting..." : "Delete"}
                                                     </button>
                                                 </div>
                                             </div>

@@ -13,6 +13,7 @@ import { FaMinus, FaPlus } from "react-icons/fa";
 import { cn } from "./ui/cn";
 import api from "../api/axiosInstance";
 import { serverUrl } from "../../config";
+import EditAddressModal from "../components/EditAddressModal";
 
 const AddToCartButton = ({ item, className, showBuyNow = false }) => {
     const dispatch = useDispatch();
@@ -23,6 +24,7 @@ const AddToCartButton = ({ item, className, showBuyNow = false }) => {
     const [existingProduct, setExistingProduct] = useState(null);
     const [addresses, setAddresses] = useState([]);
     const [selectedAddress, setSelectedAddress] = useState(null);
+    const [showAddressModal, setShowAddressModal] = useState(false);
 
     useEffect(() => {
         const availableItem = products.find(
@@ -68,7 +70,8 @@ const AddToCartButton = ({ item, className, showBuyNow = false }) => {
         };
 
         if (!selectedAddress) {
-            toast.error("Please add a delivery address on profile");
+            toast.error("Please add a delivery address first");
+            setShowAddressModal(true);
             return;
         };
 
@@ -103,56 +106,31 @@ const AddToCartButton = ({ item, className, showBuyNow = false }) => {
     };
 
     return (
-        <>
-            {existingProduct ? (
-                <div
-                    className={cn(
-                        "flex self-start items-center justify-center gap-3 py-2",
-                        className
-                    )}
-                >
-                    <button
-                        disabled={existingProduct?.quantity <= 1}
-                        onClick={() => {
-                            dispatch(decreaseQuantity(item?._id));
-                            toast.success("Quantity decreased successfully!");
-                        }}
-                        className="border border-gray-300 text-gray-700 p-2 hover:border-black hover:text-black rounded-md text-sm transition-all duration-200 cursor-pointer disabled:text-gray-300 disabled:border-gray-200 disabled:hover:border-gray-200 disabled:hover:text-gray-300"
-                    >
-                        <FaMinus />
-                    </button>
-                    <p className="text-sm font-medium w-8 text-center">
-                        {existingProduct?.quantity || 0}
-                    </p>
-                    <button
-                        onClick={() => {
-                            dispatch(increaseQuantity(item?._id));
-                            toast.success("Quantity increased successfully!");
-                        }}
-                        className="border border-gray-300 text-gray-700 p-2 hover:border-black hover:text-black rounded-md text-sm transition-all duration-200 cursor-pointer"
-                    >
-                        <FaPlus />
-                    </button>
-                </div>
-            ) : (
-                <div>
-                    <button
-                        onClick={handleAddToCart}
-                        className="w-full border border-black text-black text-xs font-medium py-3 px-6 uppercase tracking-wide hover:bg-black hover:text-white transition-all duration-200"
-                    >
-                        Add to cart
-                    </button>
-                    {/* {showBuyNow && ( */}
-                        <button
-                            onClick={handleBuyNow}
-                            className="w-full border border-black text-black text-xs font-medium py-3 px-6 mt-5 uppercase tracking-wide hover:bg-black hover:text-white transition-all duration-200"
-                        >
-                            Buy Now
-                        </button>
-                    {/* )} */}
-                </div>
+        <div className={className}>
+            <button
+                onClick={handleAddToCart}
+                className="w-full border border-black text-black text-xs font-medium py-3 px-6 uppercase tracking-wide hover:bg-black hover:text-white transition-all duration-200"
+            >
+                Add to cart
+            </button>
+            <button
+                onClick={handleBuyNow}
+                className="w-full border border-black text-black text-xs font-medium py-3 px-6 mt-5 uppercase tracking-wide hover:bg-black hover:text-white transition-all duration-200"
+            >
+                Buy Now
+            </button>
+
+            {/* Add Address Modal */}
+            {showAddressModal && (
+                <EditAddressModal
+                    onClose={() => setShowAddressModal(false)}
+                    onSuccess={() => {
+                        fetchAddresses();
+                        setShowAddressModal(false);
+                    }}
+                />
             )}
-        </>
+        </div>
     );
 };
 

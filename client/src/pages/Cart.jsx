@@ -91,6 +91,12 @@ const Cart = () => {
             return;
         }
 
+        if (addresses.length === 0) {
+            setShowAddressModal(true);
+            // toast.error("Please login to place an order");
+            return;
+        }
+
         if (!selectedAddress) {
             toast.error("Please select a delivery address");
             return;
@@ -454,12 +460,23 @@ const Cart = () => {
                                             <h3 className="text-lg font-semibold text-gray-900">
                                                 Delivery Address
                                             </h3>
-                                            <button
-                                                onClick={() => setShowAddressModal(true)}
-                                                className="text-sm text-blue-600 hover:text-blue-700 font-medium"
-                                            >
-                                                Add New
-                                            </button>
+                                            {addresses.length === 1 ? (
+                                                <button
+                                                    onClick={() => setShowAddressModal(true)}
+                                                    className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+                                                >
+                                                    Add Address
+                                                </button>
+                                            ) : addresses.length > 1 ? (
+                                                <button
+                                                    onClick={() =>
+                                                        setIsAddressesExpanded(!isAddressesExpanded)
+                                                    }
+                                                    className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+                                                >
+                                                    Change Address
+                                                </button>
+                                            ) : null}
                                         </div>
 
                                         {loadingAddress ? (
@@ -479,7 +496,7 @@ const Cart = () => {
                                                     onClick={() => setShowAddressModal(true)}
                                                     className="text-blue-600 hover:text-blue-700 font-medium text-sm"
                                                 >
-                                                    Add your first address
+                                                    Add your address
                                                 </button>
                                             </div>
                                         ) : (
@@ -667,6 +684,8 @@ const Cart = () => {
                                 >
                                     {!userInfo ? (
                                         "Login to Place Order"
+                                    ) : addresses.length === 0 ? (
+                                        "Add your address"
                                     ) : !selectedAddress ? (
                                         "Select Address to Continue"
                                     ) : isPlacingOrder ? (
