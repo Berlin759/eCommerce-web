@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { FaUserAlt } from "react-icons/fa";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { FaTimes, FaUserAlt } from "react-icons/fa";
 import { MdStar, MdFavoriteBorder, MdShare, MdTrendingUp } from "react-icons/md";
 import { motion } from "framer-motion";
 import Container from "../components/Container";
@@ -13,6 +13,7 @@ import api from "../api/axiosInstance";
 const SingleProduct = () => {
     const location = useLocation();
     const navigate = useNavigate();
+    const { id } = useParams();
     const [productInfo, setProductInfo] = useState(null);
     const [selectedImage, setSelectedImage] = useState(0);
     const [activeTab, setActiveTab] = useState("description");
@@ -22,12 +23,36 @@ const SingleProduct = () => {
     const [productReview, setProductReview] = useState([]);
     const [loadingRelated, setLoadingRelated] = useState(false);
     const [loadingReview, setLoadingReview] = useState(false);
+    const [loadingProduct, setLoadingProduct] = useState(true);
 
     useEffect(() => {
-        if (location.state?.item) {
-            setProductInfo(location.state.item);
+        const fetchProduct = async () => {
+            setLoadingProduct(true);
+            try {
+                if (location.state?.item) {
+                    setProductInfo(location.state.item);
+                    return;
+                }
+                if (id) {
+                    const data = await getData(`${serverUrl}/api/product/single?_id=${id}`);
+                    if (data?.success && data?.product) {
+                        setProductInfo(data.product);
+                    } else {
+                        setProductInfo(null);
+                    }
+                }
+            } catch (error) {
+                console.error("Error fetching product:", error);
+                setProductInfo(null);
+            } finally {
+                setLoadingProduct(false);
+            }
         };
-    }, [location.state]);
+
+        fetchProduct();
+        setSelectedImage(0);
+        setActiveTab("description");
+    }, [id, location.state]);
 
     const fetchRelatedProducts = async () => {
         if (productInfo?.category) {
@@ -96,7 +121,16 @@ const SingleProduct = () => {
         }
     };
 
-    if (!productInfo) return null;
+    if (loadingProduct) {
+        return (
+            <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+                <div className="text-center">
+                    <div className="w-12 h-12 border-4 border-gray-900 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                    <p className="text-gray-600">Loading product details...</p>
+                </div>
+            </div>
+        );
+    }
 
     if (!productInfo) {
         return (
@@ -108,7 +142,7 @@ const SingleProduct = () => {
                             No Product details
                         </h2>
                         <button
-                            onClick={() => navigate(`/`,)}
+                            onClick={() => navigate(`/`)}
                             className="bg-gray-900 text-white px-6 py-2 rounded-md hover:bg-gray-800 transition-colors"
                         >
                             Back To Home
@@ -305,7 +339,7 @@ const SingleProduct = () => {
                         </div> */}
 
                         {/* Product Meta */}
-                        <div className="space-y-2 pt-4 border-t border-gray-200 text-sm">
+                        {/* <div className="space-y-2 pt-4 border-t border-gray-200 text-sm">
                             <p>
                                 <span className="font-medium">SKU:</span>{" "}
                                 <span className="text-gray-600">
@@ -324,7 +358,7 @@ const SingleProduct = () => {
                                     <span className="text-gray-600">{productInfo.tags}</span>
                                 </p>
                             )}
-                        </div>
+                        </div> */}
                     </motion.div>
                 </div>
 
@@ -417,6 +451,25 @@ const SingleProduct = () => {
                                                         <p className="text-gray-600 leading-relaxed">
                                                             {review.description}
                                                         </p>
+                                                        {review.images?.length > 0 && (
+                                                            <div className="flex flex-wrap gap-2 mt-3">
+                                                                {review.images.map((img, imgIndex) => (
+                                                                    <a
+                                                                        key={imgIndex}
+                                                                        href={img}
+                                                                        target="_blank"
+                                                                        rel="noreferrer"
+                                                                        className="block"
+                                                                    >
+                                                                        <img
+                                                                            src={img}
+                                                                            alt={`review-${imgIndex + 1}`}
+                                                                            className="w-20 h-20 object-cover rounded-md border border-gray-200 hover:opacity-90"
+                                                                        />
+                                                                    </a>
+                                                                ))}
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </div>

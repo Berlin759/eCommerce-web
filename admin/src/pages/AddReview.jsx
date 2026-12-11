@@ -16,6 +16,7 @@ const AddReview = ({ token }) => {
     const [rating, setRating] = useState(0);
     const [hoverRating, setHoverRating] = useState(0);
     const [description, setDescription] = useState("");
+    const [images, setImages] = useState([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [loadingProducts, setLoadingProducts] = useState(true);
     const dropdownRef = useRef(null);
@@ -99,16 +100,17 @@ const AddReview = ({ token }) => {
         try {
             setIsSubmitting(true);
 
-            const payload = {
-                productId: selectedProduct._id,
-                reviewerName: reviewerName.trim(),
-                rating: rating,
-                description: description.trim(),
-            };
+            const formData = new FormData();
+            formData.append("productId", selectedProduct._id);
+            formData.append("reviewerName", reviewerName.trim());
+            formData.append("rating", rating);
+            formData.append("description", description.trim());
+            images.forEach((file) => formData.append("images", file));
 
             const response = await api.post(
                 `${serverUrl}/api/rating/admin/add`,
-                payload,
+                formData,
+                { headers: { "Content-Type": "multipart/form-data" } }
             );
 
             const data = response.data;
@@ -119,6 +121,7 @@ const AddReview = ({ token }) => {
                 setReviewerName("");
                 setRating(0);
                 setDescription("");
+                setImages([]);
             } else {
                 toast.error(data.message || "Failed to add review");
             }
@@ -247,6 +250,38 @@ const AddReview = ({ token }) => {
                                 onChange={(e) => setDescription(e.target.value)}
                                 className="mt-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none resize-none"
                             />
+                        </div>
+
+                        <div className="flex flex-col">
+                            <Label htmlFor="reviewImages">Review Images (optional)</Label>
+                            <input
+                                id="reviewImages"
+                                type="file"
+                                accept="image/*"
+                                multiple
+                                onChange={(e) => setImages(Array.from(e.target.files || []).slice(0, 5))}
+                                className="mt-1 w-full text-sm text-gray-600"
+                            />
+                            {images.length > 0 && (
+                                <div className="flex flex-wrap gap-2 mt-3">
+                                    {images.map((file, idx) => (
+                                        <div key={idx} className="relative w-16 h-16">
+                                            <img
+                                                src={URL.createObjectURL(file)}
+                                                alt={`review-${idx}`}
+                                                className="w-16 h-16 object-cover rounded-md border"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
+                                                className="absolute -top-2 -right-2 bg-black text-white rounded-full w-5 h-5 text-xs"
+                                            >
+                                                ×
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </div>
 
                         {/* Submit */}

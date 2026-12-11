@@ -39,6 +39,7 @@ const Checkout = () => {
     const [selectedProduct, setSelectedProduct] = useState(null);
     const [rating, setRating] = useState(0);
     const [description, setDescription] = useState("");
+    const [reviewImages, setReviewImages] = useState([]);
 
     const fetchOrderDetails = useCallback(async () => {
         try {
@@ -145,16 +146,21 @@ const Checkout = () => {
         setSelectedProduct(productId);
         setRating(0);
         setDescription("");
+        setReviewImages([]);
         setRatingModal(true);
     };
 
     const submitRating = async () => {
         try {
-            const response = await api.post(`${serverUrl}/api/rating/add`, {
-                orderId: orderId,
-                productId: selectedProduct,
-                rating: rating,
-                description: description,
+            const formData = new FormData();
+            formData.append("orderId", orderId);
+            formData.append("productId", selectedProduct);
+            formData.append("rating", rating);
+            formData.append("description", description);
+            reviewImages.forEach((file) => formData.append("images", file));
+
+            const response = await api.post(`${serverUrl}/api/rating/add`, formData, {
+                headers: { "Content-Type": "multipart/form-data" },
             });
 
             const data = response.data;
@@ -162,6 +168,7 @@ const Checkout = () => {
                 toast.success("Rating submitted successfully");
                 setRating(0);
                 setDescription("");
+                setReviewImages([]);
                 setSelectedProduct(null);
                 setRatingModal(false);
                 setIsRatingAdd(true);
@@ -341,7 +348,7 @@ const Checkout = () => {
                                         {order.status === "delivered" && !isRatingAdd && (
                                             <div className="flex-1 min-w-0">
                                                 <button
-                                                    onClick={() => openRatingModal(order.item.productId)}
+                                                    onClick={() => openRatingModal(item.productId)}
                                                     className="text-sm text-blue-600 hover:underline"
                                                 >
                                                     Rate Product
@@ -638,8 +645,42 @@ const Checkout = () => {
                                     value={description}
                                     onChange={(e) => setDescription(e.target.value)}
                                     placeholder="Write your review (optional)"
-                                    className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 mb-4"
+                                    className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:outline-none focus:ring-2 focus:ring-green-500 mb-3"
                                 />
+
+                                <div className="mb-4">
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">Add Photos (optional)</label>
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        multiple
+                                        onChange={(e) => {
+                                            const files = Array.from(e.target.files || []).slice(0, 5);
+                                            setReviewImages(files);
+                                        }}
+                                        className="w-full text-sm text-gray-600"
+                                    />
+                                    {reviewImages.length > 0 && (
+                                        <div className="flex flex-wrap gap-2 mt-3">
+                                            {reviewImages.map((file, idx) => (
+                                                <div key={idx} className="relative w-16 h-16">
+                                                    <img
+                                                        src={URL.createObjectURL(file)}
+                                                        alt={`review-${idx}`}
+                                                        className="w-16 h-16 object-cover rounded-md border"
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setReviewImages((prev) => prev.filter((_, i) => i !== idx))}
+                                                        className="absolute -top-2 -right-2 bg-black text-white rounded-full w-5 h-5 text-xs"
+                                                    >
+                                                        ×
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
 
                                 {/* Footer */}
                                 <div className="flex gap-3">

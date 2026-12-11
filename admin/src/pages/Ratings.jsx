@@ -29,6 +29,8 @@ const Ratings = () => {
     const [showEditModal, setShowEditModal] = useState(false);
     const [newRating, setNewRating] = useState("");
     const [adminNotes, setAdminNotes] = useState("");
+    const [existingImages, setExistingImages] = useState([]);
+    const [newImages, setNewImages] = useState([]);
 
     const ratingOptions = [1, 2, 3, 4, 5];
 
@@ -57,18 +59,22 @@ const Ratings = () => {
 
     const updateRating = async (ratingId, rating, adminNotes = null) => {
         try {
-            const updateData = { ratingId, rating };
+            const formData = new FormData();
+            formData.append("ratingId", ratingId);
+            formData.append("rating", rating);
+            if (adminNotes !== null) formData.append("description", adminNotes);
+            formData.append("keepImages", JSON.stringify(existingImages));
+            newImages.forEach((file) => formData.append("images", file));
 
-            if (adminNotes) {
-                updateData.description = adminNotes;
-            };
-
-            const response = await api.put(`${serverUrl}/api/rating/update/${ratingId}`, updateData);
+            const response = await api.put(`${serverUrl}/api/rating/update/${ratingId}`, formData, {
+                headers: { "Content-Type": "multipart/form-data" },
+            });
 
             const data = response.data;
             if (data.success) {
                 setShowEditModal(false);
                 setEditingRating(null);
+                setNewImages([]);
                 fetchRating();
                 toast.success(data?.message);
             } else {
@@ -77,7 +83,7 @@ const Ratings = () => {
         } catch (error) {
             console.error("Error updating rating--------->", error);
             toast.error("Failed to update rating");
-        };
+        }
     };
 
     const deleteRating = async (ratingId) => {
@@ -106,7 +112,9 @@ const Ratings = () => {
     const handleEditRating = (rating) => {
         setEditingRating(rating);
         setNewRating(rating.rating);
-        setAdminNotes(rating.description);
+        setAdminNotes(rating.description || "");
+        setExistingImages(rating.images || []);
+        setNewImages([]);
         setShowEditModal(true);
     };
 
@@ -233,7 +241,7 @@ const Ratings = () => {
                         {ratingOptions.map((rating) => (
                             <option key={rating} value={rating}>
                                 {/* {rating} ⭐ */}
-                                {rating} {"⭐".repeat(rating)}
+                                {rating} {"★".repeat(Number(rating))}
                             </option>
                         ))}
                     </select>
@@ -315,9 +323,22 @@ const Ratings = () => {
                                         </div>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap">
-                                        <span className="inline-flex items-center gap-1 text-xs font-medium">
-                                            <span className="text-sm">{rating.rating || 5}</span> {"⭐".repeat(rating.rating || 5)}
-                                        </span>
+                                        <div>
+                                            <span className="inline-flex items-center gap-1 text-xs font-medium">
+                                                <span className="text-sm">{rating.rating || 5}</span>
+                                                <span className="text-yellow-500 ml-1">{"★".repeat(Number(rating.rating) || 0)}</span>
+                                            </span>
+                                            {rating.images?.length > 0 && (
+                                                <div className="flex gap-1 mt-2">
+                                                    {rating.images.slice(0, 3).map((img, idx) => (
+                                                        <a key={idx} href={img} target="_blank" rel="noreferrer">
+                                                            <img src={img} alt="review" className="w-8 h-8 rounded object-cover border" />
+                                                        </a>
+                                                    ))}
+                                                    {rating.images.length > 3 && <span className="text-xs text-gray-500 self-center">+{rating.images.length - 3}</span>}
+                                                </div>
+                                            )}
+                                        </div>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                         <div className="flex items-center justify-end space-x-2">
@@ -422,9 +443,16 @@ const Ratings = () => {
                                 <div>
                                     <div className="text-xs text-gray-500 mb-1">Rating</div>
                                     <div className="text-sm text-gray-900">
-                                        {rating.rating || 5} {"⭐".repeat(rating.rating || 5)}
+                                        <span>{rating.rating || 0}</span> <span className="text-yellow-500 ml-1">{"★".repeat(Number(rating.rating) || 0)}</span>
                                     </div>
-                                </div>
+                                
+                                    {rating.images?.length > 0 && (
+                                        <div className="flex gap-1 mt-2">
+                                            {rating.images.slice(0,3).map((img, idx) => (
+                                                <a key={idx} href={img} target="_blank" rel="noreferrer"><img src={img} alt="review" className="w-8 h-8 rounded object-cover border" /></a>
+                                            ))}
+                                        </div>
+                                    )}</div>
                             </div>
                         </div>
                     ))
@@ -479,12 +507,12 @@ const Ratings = () => {
                                 >
                                     {ratingOptions.map((rating) => (
                                         <option key={rating} value={rating}>
-                                            {rating} {"⭐".repeat(rating)}
+                                            {rating} {"★".repeat(Number(rating))}
                                         </option>
                                     ))}
                                 </select>
                             </div>
-                            <div className="mb-6">
+                            <div className="mb-4">
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
                                     Description
                                 </label>
@@ -493,10 +521,35 @@ const Ratings = () => {
                                     value={adminNotes}
                                     onChange={handleChange}
                                     placeholder="Write description..."
-                                    className="w-full border p-3 rounded-md bg-white outline-none h-32"
+                                    className="w-full border p-3 rounded-md bg-white outline-none h-28"
                                 ></textarea>
                             </div>
-
+                            <div className="mb-6">
+                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                    Review Images
+                                </label>
+                                {existingImages.length > 0 && (
+                                    <div className="flex flex-wrap gap-2 mb-2">
+                                        {existingImages.map((img, idx) => (
+                                            <div key={idx} className="relative w-14 h-14">
+                                                <img src={img} alt="review" className="w-14 h-14 object-cover rounded border" />
+                                                <button type="button" onClick={() => setExistingImages((prev) => prev.filter((_, i) => i !== idx))} className="absolute -top-2 -right-2 bg-black text-white rounded-full w-5 h-5 text-xs">x</button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                                <input type="file" accept="image/*" multiple onChange={(e)=>setNewImages(Array.from(e.target.files||[]).slice(0,5))} className="w-full text-sm text-gray-600" />
+                                {newImages.length > 0 && (
+                                    <div className="flex flex-wrap gap-2 mt-2">
+                                        {newImages.map((file, idx) => (
+                                            <div key={idx} className="relative w-14 h-14">
+                                                <img src={URL.createObjectURL(file)} alt="new-review" className="w-14 h-14 object-cover rounded border" />
+                                                <button type="button" onClick={() => setNewImages((prev)=>prev.filter((_,i)=>i!==idx))} className="absolute -top-2 -right-2 bg-black text-white rounded-full w-5 h-5 text-xs">x</button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
                             <div className="flex flex-col sm:flex-row gap-3">
                                 <button
                                     onClick={handleSaveChanges}

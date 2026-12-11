@@ -1,5 +1,41 @@
 import { ObjectId } from "mongodb";
+import { v2 as cloudinary } from "cloudinary";
+import fs from "fs";
 import ratingModel from "../models/ratingModel.js";
+
+const cleanupTempFile = (filePath) => {
+    try {
+        if (fs.existsSync(filePath)) {
+            fs.unlinkSync(filePath);
+        }
+    } catch (error) {
+        console.error("Error cleaning up temporary file:", error);
+    }
+};
+
+const uploadRatingImages = async (files = []) => {
+    if (!files.length) return [];
+    const urls = await Promise.all(
+        files.map(async (file) => {
+            try {
+                const result = await cloudinary.uploader.upload(file.path, {
+                    folder: "orebi/reviews",
+                    resource_type: "image",
+                    transformation: [
+                        { width: 1000, height: 1000, crop: "limit" },
+                        { quality: "auto", fetch_format: "auto" },
+                    ],
+                });
+                cleanupTempFile(file.path);
+                return result.secure_url;
+            } catch (error) {
+                cleanupTempFile(file.path);
+                throw error;
+            }
+        })
+    );
+    return urls;
+};
 
 const addRating = async (req, res) => {
     try {
@@ -44,12 +80,15 @@ const addRating = async (req, res) => {
         //     });
         // };
 
+        const images = await uploadRatingImages(req.files || []);
+
         const ratingPayload = {
             userId: new ObjectId(userId),
             orderId: new ObjectId(orderId),
             productId: new ObjectId(productId),
             rating: rating,
             description: description,
+            images,
         };
 
         const createRating = await ratingModel.create(ratingPayload);
@@ -220,7 +259,8 @@ const singleRating = async (req, res) => {
 
 const updateRating = async (req, res) => {
     try {
-        const { ratingId, rating, description } = req.body;
+        const ratingId = req.body.ratingId || req.params.id;
+        const { rating, description, keepImages } = req.body;
 
         if (!ratingId) {
             return res.status(400).json({
@@ -243,9 +283,24 @@ const updateRating = async (req, res) => {
             updateObj["rating"] = rating;
         };
 
-        if (description) {
+        if (description !== undefined) {
             updateObj["description"] = description;
         };
+
+        let retainedImages = existingRating.images || [];
+        if (keepImages !== undefined) {
+            try {
+                const parsed = typeof keepImages === "string" ? JSON.parse(keepImages) : keepImages;
+                if (Array.isArray(parsed)) retainedImages = parsed;
+            } catch (e) {
+                retainedImages = existingRating.images || [];
+            }
+        }
+
+        const newImages = await uploadRatingImages(req.files || []);
+        if (keepImages !== undefined || newImages.length > 0) {
+            updateObj["images"] = [...retainedImages, ...newImages].slice(0, 5);
+        }
 
         if (Object.keys(updateObj).length > 0) {
             let updateRating = await ratingModel.findByIdAndUpdate(ratingId, updateObj, { new: true });
@@ -296,11 +351,14 @@ const addAdminReview = async (req, res) => {
             });
         };
 
+        const images = await uploadRatingImages(req.files || []);
+
         const ratingPayload = {
             productId: new ObjectId(productId),
             reviewerName: reviewerName.trim(),
             rating: rating,
             description: description || "",
+            images,
         };
 
         const createRating = await ratingModel.create(ratingPayload);
