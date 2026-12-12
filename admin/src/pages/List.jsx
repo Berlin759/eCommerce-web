@@ -52,6 +52,7 @@ const List = ({ token }) => {
         badge: false,
         tags: [],
     });
+    const [additionalInfo, setAdditionalInfo] = useState([]);
 
     const [imageFiles, setImageFiles] = useState({
         image1: null,
@@ -158,6 +159,20 @@ const List = ({ token }) => {
         }));
     };
 
+    const addAdditionalInfo = () => {
+        setAdditionalInfo((prev) => [...prev, { title: "", description: "" }]);
+    };
+
+    const updateAdditionalInfo = (index, field, value) => {
+        setAdditionalInfo((prev) =>
+            prev.map((item, i) => (i === index ? { ...item, [field]: value } : item))
+        );
+    };
+
+    const removeAdditionalInfo = (index) => {
+        setAdditionalInfo((prev) => prev.filter((_, i) => i !== index));
+    };
+
     // Open edit modal
     const openEditModal = (product) => {
         setEditingProduct(product);
@@ -176,6 +191,14 @@ const List = ({ token }) => {
             badge: product.badge || false,
             tags: product.tags || [],
         });
+        setAdditionalInfo(
+            Array.isArray(product.additionalInfo)
+                ? product.additionalInfo.map((item) => ({
+                    title: item?.title || "",
+                    description: item?.description || "",
+                }))
+                : []
+        );
         setImageFiles({
             image1: null,
             image2: null,
@@ -204,6 +227,7 @@ const List = ({ token }) => {
             badge: false,
             tags: [],
         });
+        setAdditionalInfo([]);
         setImageFiles({
             image1: null,
             image2: null,
@@ -239,6 +263,22 @@ const List = ({ token }) => {
             return;
         }
 
+        const cleanedAdditionalInfo = [];
+        for (const item of additionalInfo) {
+            const title = (item.title || "").trim();
+            const description = (item.description || "").trim();
+            if (!title && !description) continue;
+            if (title && !description) {
+                toast.error("Please enter description for additional info title");
+                return;
+            }
+            if (!title && description) {
+                toast.error("Please enter title for additional info description");
+                return;
+            }
+            cleanedAdditionalInfo.push({ title, description });
+        }
+
         try {
             setSubmitting(true);
             const data = new FormData();
@@ -257,6 +297,7 @@ const List = ({ token }) => {
             data.append("isAvailable", formData.isAvailable);
             data.append("badge", formData.badge);
             data.append("tags", JSON.stringify(formData.tags));
+            data.append("additionalInfo", JSON.stringify(cleanedAdditionalInfo));
 
             // Append image files only if new images are selected
             Object.keys(imageFiles).forEach((key) => {
@@ -990,6 +1031,70 @@ const List = ({ token }) => {
                                             </div>
                                         ))}
                                     </div>
+                                </div>
+
+                                {/* Additional Information */}
+                                <div className="bg-gray-50 rounded-lg p-4 sm:p-6">
+                                    <div className="flex items-center justify-between mb-4">
+                                        <div>
+                                            <h3 className="text-lg font-semibold text-gray-800">Additional Information</h3>
+                                            <p className="text-sm text-gray-500 mt-1">Optional. Empty rows are ignored.</p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={addAdditionalInfo}
+                                            className="inline-flex items-center gap-2 px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100"
+                                        >
+                                            <IoMdAdd className="text-lg" />
+                                            Add
+                                        </button>
+                                    </div>
+                                    {additionalInfo.length === 0 ? (
+                                        <p className="text-sm text-gray-500">No additional info added.</p>
+                                    ) : (
+                                        <div className="space-y-4">
+                                            {additionalInfo.map((item, index) => (
+                                                <div key={index} className="bg-white border border-gray-200 rounded-lg p-4">
+                                                    <div className="flex items-start justify-between gap-3 mb-3">
+                                                        <p className="text-sm font-medium text-gray-700">Section {index + 1}</p>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => removeAdditionalInfo(index)}
+                                                            className="text-red-500 hover:text-red-600 p-1"
+                                                            aria-label="Remove section"
+                                                        >
+                                                            <FaTimes />
+                                                        </button>
+                                                    </div>
+                                                    <div className="space-y-4">
+                                                        <div className="flex flex-col">
+                                                            <Label htmlFor={`edit-add-info-title-${index}`}>Title</Label>
+                                                            <Input
+                                                                id={`edit-add-info-title-${index}`}
+                                                                type="text"
+                                                                placeholder="e.g. Additional Info"
+                                                                value={item.title}
+                                                                onChange={(e) => updateAdditionalInfo(index, "title", e.target.value)}
+                                                                className="mt-2"
+                                                                maxLength={120}
+                                                            />
+                                                        </div>
+                                                        <div className="flex flex-col">
+                                                            <Label htmlFor={`edit-add-info-desc-${index}`}>Description</Label>
+                                                            <textarea
+                                                                id={`edit-add-info-desc-${index}`}
+                                                                placeholder="Enter description"
+                                                                className="mt-2 w-full border border-gray-300 rounded-md px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                                                                rows={3}
+                                                                value={item.description}
+                                                                onChange={(e) => updateAdditionalInfo(index, "description", e.target.value)}
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
 
                                 <div className="flex gap-3 pt-4 border-t">

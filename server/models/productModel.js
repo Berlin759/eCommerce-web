@@ -16,6 +16,15 @@ const productSchema = new mongoose.Schema(
         isAvailable: { type: Boolean },
         offer: { type: Boolean },
         description: { type: String, required: true },
+        additionalInfo: {
+            type: [
+                {
+                    title: { type: String, trim: true },
+                    description: { type: String, trim: true },
+                },
+            ],
+            default: [],
+        },
         tags: { type: Array },
     },
     {

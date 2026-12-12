@@ -230,7 +230,7 @@ const SingleProduct = () => {
                         initial={{ opacity: 0, x: 20 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ duration: 0.6, delay: 0.2 }}
-                        className="space-y-6"
+                        className="space-y-6 flex flex-col"
                     >
                         {/* Product Title */}
                         <h1 className="text-3xl md:text-4xl font-bold text-gray-900 leading-tight">
@@ -247,11 +247,6 @@ const SingleProduct = () => {
                                     <PriceFormat amount={productInfo?.mrp} />
                                 </span>
                             )}
-                            {/* {productInfo?.mrp && (
-                                <span className="bg-red-100 text-red-700 px-3 py-1 rounded-full text-sm font-medium">
-                                    Save <PriceFormat amount={(productInfo?.mrp - productInfo?.price)} />
-                                </span>
-                            )} */}
                             {productInfo?.discountedPercentage > 0 && (
                                 <span className="text-green-700 text-2xl font-bold bg-green-100 px-3 py-1 rounded-full">
                                     {productInfo?.discountedPercentage}% off
@@ -277,11 +272,6 @@ const SingleProduct = () => {
                             );
                         })()}
 
-                        {/* Description */}
-                        <p className="text-gray-600 leading-relaxed text-lg">
-                            {productInfo?.description}
-                        </p>
-
                         <p className="flex items-center gap-2 text-green-700 text-sm">
                             <span className="flex items-center justify-center w-6 h-6 rounded-full bg-green-100">
                                 <MdTrendingUp className="text-green-600 text-lg" />
@@ -292,73 +282,26 @@ const SingleProduct = () => {
                             </span>
                         </p>
 
+                        {Array.isArray(productInfo?.additionalInfo) &&
+                            productInfo.additionalInfo.filter((i) => i?.title?.trim() && i?.description?.trim()).length > 0 && (
+                                <div className="border border-gray-200 rounded-lg divide-y divide-gray-200">
+                                    {productInfo.additionalInfo
+                                        .filter((i) => i?.title?.trim() && i?.description?.trim())
+                                        .map((info, index) => (
+                                            <div key={index} className="p-4">
+                                                <h3 className="text-sm font-semibold text-gray-900 mb-1">{info.title}</h3>
+                                                <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-line">{info.description}</p>
+                                            </div>
+                                        ))}
+                                </div>
+                            )}
 
                         {/* Quantity & Add to Cart */}
-                        <div className="space-y-4">
-                            {/* <div className="flex items-center gap-4">
-                                <label className="text-sm font-medium text-gray-900">
-                                    Quantity:
-                                </label>
-                                <div className="flex items-center border border-gray-300 rounded-md">
-                                    <button
-                                        onClick={() => handleQuantityChange("decrement")}
-                                        className="px-3 py-2 text-gray-600 hover:text-gray-900 transition-colors"
-                                    >
-                                        −
-                                    </button>
-                                    <span className="px-4 py-2 border-x border-gray-300 min-w-[60px] text-center">
-                                        {quantity}
-                                    </span>
-                                    <button
-                                        onClick={() => handleQuantityChange("increment")}
-                                        className="px-3 py-2 text-gray-600 hover:text-gray-900 transition-colors"
-                                    >
-                                        +
-                                    </button>
-                                </div>
-                            </div> */}
-
+                        <div className="space-y-4 mt-auto pt-2">
                             <div className="w-full py-4 px-8">
                                 <AddToCartButton item={productInfo} className={"border border-gray-300 rounded-md"} showBuyNow={true} />
                             </div>
-                            {/* <button className="w-full bg-black text-white py-4 px-8 rounded-md hover:bg-gray-800 transition-all duration-300 font-medium uppercase tracking-wider transform hover:scale-[1.02] active:scale-[0.98]">
-                                Add to Cart
-                            </button> */}
                         </div>
-
-                        {/* Action Buttons */}
-                        {/* <div className="flex items-center gap-4 pt-4 border-t border-gray-200">
-                            <button className="flex items-center gap-2 text-gray-600 hover:text-gray-900 transition-colors">
-                                <MdFavoriteBorder className="w-5 h-5" />
-                                Add to Wishlist
-                            </button>
-                            <button className="flex items-center gap-2 text-gray-600 hover:text-gray-900 transition-colors">
-                                <MdShare className="w-5 h-5" />
-                                Share
-                            </button>
-                        </div> */}
-
-                        {/* Product Meta */}
-                        {/* <div className="space-y-2 pt-4 border-t border-gray-200 text-sm">
-                            <p>
-                                <span className="font-medium">SKU:</span>{" "}
-                                <span className="text-gray-600">
-                                    {productInfo?._id?.slice(-6) || "N/A"}
-                                </span>
-                            </p>
-                            <p>
-                                <span className="font-medium">Category:</span>{" "}
-                                <span className="text-gray-600 capitalize">
-                                    {productInfo?.category}
-                                </span>
-                            </p>
-                            {productInfo?.tags && (
-                                <p>
-                                    <span className="font-medium">Tags:</span>{" "}
-                                    <span className="text-gray-600">{productInfo.tags}</span>
-                                </p>
-                            )}
-                        </div> */}
                     </motion.div>
                 </div>
 
@@ -390,17 +333,8 @@ const SingleProduct = () => {
                         {activeTab === "description" && (
                             <div className="prose prose-lg max-w-none">
                                 <h3 className="text-2xl font-light mb-4">Description</h3>
-                                <p className="text-gray-600 leading-relaxed">
+                                <p className="text-gray-600 leading-relaxed whitespace-pre-line">
                                     {productInfo?.description || "No description available."}
-                                </p>
-                                <p className="text-gray-600 leading-relaxed mt-4">
-                                    Lorem ipsum dolor sit amet, consectetur adipiscing elit. In ut
-                                    ullamcorper leo, eget euismod orci. Cum sociis natoque
-                                    penatibus et magnis dis parturient montes nascetur ridiculus
-                                    mus. Vestibulum ultricies aliquam convallis. Maecenas ut
-                                    tellus mi. Proin tincidunt, lectus eu volutpat mattis, ante
-                                    metus lacinia tellus, vitae condimentum nulla enim bibendum
-                                    nibh.
                                 </p>
                             </div>
                         )}
@@ -423,11 +357,6 @@ const SingleProduct = () => {
                                                 className="border-b border-gray-200 pb-6 last:border-b-0"
                                             >
                                                 <div className="flex items-start gap-4">
-                                                    {/* <img
-                                                        src={review.userId.avatar || ""}
-                                                        alt={review.userId.name}
-                                                        className="w-12 h-12 rounded-full object-cover"
-                                                    /> */}
                                                     <FaUserAlt className="text-green-600 mt-2" />
                                                     <div className="flex-1">
                                                         <div className="flex items-center gap-3 mb-2">
@@ -571,14 +500,6 @@ const SingleProduct = () => {
                                     <button className="w-full mt-3 py-2 border border-gray-300 text-gray-700">
                                         <AddToCartButton item={product} />
                                     </button>
-                                    {/* <button
-                                        className="w-full mt-3 py-2 border border-gray-300 text-gray-700 hover:border-black hover:text-black hover:bg-black hover:text-white transition-all duration-300 text-sm font-medium uppercase tracking-wider transform hover:scale-[1.02]"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                        }}
-                                    >
-                                        Add to Cart
-                                    </button> */}
                                 </div>
                             ))}
                         </div>

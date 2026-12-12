@@ -16,6 +16,33 @@ const cleanupTempFile = (filePath) => {
     };
 };
 
+const parseAdditionalInfo = (raw) => {
+    if (!raw) return [];
+    let items = raw;
+    if (typeof raw === "string") {
+        try {
+            items = JSON.parse(raw);
+        } catch {
+            return [];
+        }
+    }
+    if (!Array.isArray(items)) return [];
+    const cleaned = [];
+    for (const item of items) {
+        const title = (item?.title || "").toString().trim();
+        const desc = (item?.description || "").toString().trim();
+        if (!title && !desc) continue;
+        if (title && !desc) {
+            return { error: "Description is required when title is provided in additional information." };
+        }
+        if (!title && desc) {
+            return { error: "Title is required when description is provided in additional information." };
+        }
+        cleaned.push({ title, description: desc });
+    }
+    return cleaned;
+};
+
 const addProduct = async (req, res) => {
     try {
         const {
@@ -32,6 +59,7 @@ const addProduct = async (req, res) => {
             offer,
             description,
             tags,
+            additionalInfo,
         } = req.body;
         const image1 = req.files.image1 && req.files.image1[0];
         const image2 = req.files.image2 && req.files.image2[0];
@@ -76,6 +104,11 @@ const addProduct = async (req, res) => {
             parsedTags = tags ? tags.split(",").map((tag) => tag.trim()) : [];
         };
 
+        const parsedAdditionalInfo = parseAdditionalInfo(additionalInfo);
+        if (parsedAdditionalInfo?.error) {
+            return res.status(400).json({ success: false, message: parsedAdditionalInfo.error });
+        }
+
         const discountPercentage = calculateDiscountedPercentage(Number(mrp), Number(price));
 
         const productData = {
@@ -92,6 +125,7 @@ const addProduct = async (req, res) => {
             isAvailable: isAvailable === "true" ? true : false,
             offer: offer === "true" ? true : false,
             description,
+            additionalInfo: parsedAdditionalInfo,
             tags: tags ? parsedTags : [],
             images: imagesUrl,
         };
@@ -394,6 +428,7 @@ const updateProduct = async (req, res) => {
             offer,
             description,
             tags,
+            additionalInfo,
         } = req.body;
 
         const image1 = req.files?.image1 && req.files.image1[0];
@@ -465,6 +500,11 @@ const updateProduct = async (req, res) => {
             parsedTags = tags ? tags.split(",").map((tag) => tag.trim()) : [];
         };
 
+        const parsedAdditionalInfo = parseAdditionalInfo(additionalInfo);
+        if (parsedAdditionalInfo?.error) {
+            return res.status(400).json({ success: false, message: parsedAdditionalInfo.error });
+        }
+
         const discountPercentage = calculateDiscountedPercentage(Number(mrp), Number(price));
 
         const updateData = {
@@ -480,6 +520,7 @@ const updateProduct = async (req, res) => {
             isAvailable: isAvailable === "true" ? true : false,
             offer: offer === "true" ? true : false,
             description,
+            additionalInfo: parsedAdditionalInfo,
             tags: parsedTags,
             images: imagesUrl,
         };
