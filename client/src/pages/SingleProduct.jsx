@@ -297,7 +297,7 @@ const SingleProduct = () => {
                             )}
 
                         {/* Quantity & Add to Cart */}
-                        <div className="space-y-4 mt-auto pt-2">
+                        <div className="!mt-auto pt-4">
                             <div className="w-full py-4 px-8">
                                 <AddToCartButton item={productInfo} className={"border border-gray-300 rounded-md"} showBuyNow={true} />
                             </div>

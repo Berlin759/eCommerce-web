@@ -11,7 +11,7 @@ import {
     FaTimes,
     FaSync,
 } from "react-icons/fa";
-import { IoMdClose, IoMdCloudUpload } from "react-icons/io";
+import { IoMdAdd, IoMdClose, IoMdCloudUpload } from "react-icons/io";
 import { Link } from "react-router-dom";
 import PriceFormat from "../components/PriceFormat";
 import Container from "../components/Container";
