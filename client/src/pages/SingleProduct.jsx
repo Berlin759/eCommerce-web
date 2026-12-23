@@ -262,13 +262,15 @@ const SingleProduct = () => {
                                 : (productInfo?.averageRating || 0);
 
                             return (
-                                <div className="flex items-center gap-2">
-                                    <div className="flex items-center gap-1 bg-green-600 text-white px-2.5 py-1 rounded-md">
-                                        <span className="text-sm font-semibold">{calculatedAvgRating.toFixed(1)}</span>
-                                        <MdStar className="w-3.5 h-3.5" />
-                                        ({totalReviewCount} Customer Review{totalReviewCount !== 1 ? "s" : ""})
+                                calculatedAvgRating >= 1 && (
+                                    <div className="flex items-center gap-2">
+                                        <div className="flex items-center gap-1 bg-green-600 text-white px-2.5 py-1 rounded-md">
+                                            <span className="text-sm font-semibold">{calculatedAvgRating.toFixed(1)}</span>
+                                            <MdStar className="w-3.5 h-3.5" />
+                                            ({totalReviewCount} Customer Review{totalReviewCount !== 1 ? "s" : ""})
+                                        </div>
                                     </div>
-                                </div>
+                                )
                             );
                         })()}
 
