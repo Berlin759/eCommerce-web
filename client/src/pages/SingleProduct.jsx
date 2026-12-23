@@ -466,22 +466,24 @@ const SingleProduct = () => {
                                     <h3 className="font-medium text-gray-900 mb-2 group-hover:text-gray-600 transition-colors truncate">
                                         {product.name}
                                     </h3>
-                                    <div className="flex items-center gap-2 mb-2">
-                                        <div className="flex items-center">
-                                            {Array.from({ length: 5 }).map((_, starIndex) => (
-                                                <MdStar
-                                                    key={starIndex}
-                                                    className={`w-4 h-4 ${starIndex < Math.floor(product.averageRating || 4)
-                                                        ? "text-yellow-400"
-                                                        : "text-gray-300"
-                                                        }`}
-                                                />
-                                            ))}
+                                    {product.averageRating >= 1 && (
+                                        <div className="flex items-center gap-2 mb-2">
+                                            <div className="flex items-center">
+                                                {Array.from({ length: 5 }).map((_, starIndex) => (
+                                                    <MdStar
+                                                        key={starIndex}
+                                                        className={`w-4 h-4 ${starIndex < Math.floor(product.averageRating || 4)
+                                                            ? "text-yellow-400"
+                                                            : "text-gray-300"
+                                                            }`}
+                                                    />
+                                                ))}
+                                            </div>
+                                            <span className="text-sm text-gray-500">
+                                                {product.averageRating?.toFixed(1) || "4.0"}
+                                            </span>
                                         </div>
-                                        <span className="text-sm text-gray-500">
-                                            {product.averageRating?.toFixed(1) || "4.0"}
-                                        </span>
-                                    </div>
+                                    )}
                                     <div className="flex items-center gap-2 mb-3">
                                         {product.discountedPercentage > 0 && (
                                             <span className="text-sm text-gray-400 line-through">
