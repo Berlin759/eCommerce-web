@@ -2,25 +2,49 @@ import bannerModel from "../models/bannerModel.js";
 import { cloudinary, deleteCloudinaryImage } from "../config/cloudinary.js";
 import fs from "fs";
 
-// Helper function to clean up temporary files
 const cleanupTempFile = (filePath) => {
     try {
-        if (fs.existsSync(filePath)) {
+        if (filePath && fs.existsSync(filePath)) {
             fs.unlinkSync(filePath);
-        };
+        }
     } catch (error) {
         console.error("Error cleaning up temporary file:", error);
-    };
+    }
 };
 
-// Create banner
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const parseBoolean = (value, defaultValue) => {
+    if (value === undefined || value === null || value === "") return defaultValue;
+    if (typeof value === "boolean") return value;
+    return String(value).toLowerCase() === "true" || value === "1";
+};
+
+const uploadBannerImage = async (filePath) => {
+    const uploadResult = await cloudinary.uploader.upload(filePath, {
+        folder: "orebi/banners",
+        resource_type: "image",
+        transformation: [
+            { width: 1600, crop: "limit" },
+            { quality: "auto", fetch_format: "auto" },
+        ],
+    });
+    return uploadResult.secure_url;
+};
+
 const createBanner = async (req, res) => {
     try {
-        const { title, subtitle, description, discount, from, sale } = req.body;
+        const title = String(req.body.title || req.body.name || "").trim();
 
-        // Check if banner already exists
+        if (!title) {
+            return res.status(400).json({
+                success: false,
+                message: "Banner name is required",
+            });
+        }
+
         const existingBanner = await bannerModel.findOne({
-            title: { $regex: new RegExp(`^${title}$`, "i") },
+            title: { $regex: new RegExp(`^${escapeRegex(title)}$`, "i") },
         });
 
         if (existingBanner) {
@@ -28,51 +52,33 @@ const createBanner = async (req, res) => {
                 success: false,
                 message: "Banner already exists",
             });
-        };
+        }
 
-        let imageUrl = "";
-
-        // Upload image to cloudinary if provided
-        if (req.file) {
-            try {
-                const uploadResult = await cloudinary.uploader.upload(req.file.path, {
-                    folder: "orebi/banners",
-                    resource_type: "image",
-                    transformation: [
-                        { width: 400, height: 400, crop: "fill" },
-                        { quality: "auto", fetch_format: "auto" },
-                    ],
-                });
-                imageUrl = uploadResult.secure_url;
-
-                // Clean up temporary file
-                cleanupTempFile(req.file.path);
-            } catch (uploadError) {
-                // Clean up temporary file on error
-                if (req.file?.path) {
-                    cleanupTempFile(req.file.path);
-                }
-
-                return res.status(400).json({
-                    success: false,
-                    message: "Failed to upload image",
-                });
-            }
-        } else {
+        if (!req.file) {
             return res.status(400).json({
                 success: false,
                 message: "Banner image is required",
             });
         }
 
+        let imageUrl = "";
+
+        try {
+            imageUrl = await uploadBannerImage(req.file.path);
+            cleanupTempFile(req.file.path);
+        } catch (uploadError) {
+            cleanupTempFile(req.file.path);
+
+            return res.status(400).json({
+                success: false,
+                message: "Failed to upload image",
+            });
+        }
+
         const newBanner = new bannerModel({
-            title: title,
-            subtitle: subtitle,
-            description: description,
-            discount: discount,
-            from: from,
-            sale: sale,
+            title,
             image: imageUrl,
+            isActive: parseBoolean(req.body.isActive, true),
         });
 
         await newBanner.save();
@@ -91,7 +97,6 @@ const createBanner = async (req, res) => {
     }
 };
 
-// Get all banners
 const getBanners = async (req, res) => {
     try {
         const banners = await bannerModel
@@ -111,7 +116,23 @@ const getBanners = async (req, res) => {
     }
 };
 
-// Get single banner
+const getAdminBanners = async (req, res) => {
+    try {
+        const banners = await bannerModel.find({}).sort({ createdAt: -1 });
+
+        res.json({
+            success: true,
+            banners,
+        });
+    } catch (error) {
+        console.error("Get admin banners error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Server error",
+        });
+    }
+};
+
 const getBanner = async (req, res) => {
     try {
         const { id } = req.params;
@@ -137,11 +158,11 @@ const getBanner = async (req, res) => {
     }
 };
 
-// Update banner
 const updateBanner = async (req, res) => {
     try {
         const { id } = req.params;
-        const { title, subtitle, description, discount, from, sale, isActive } = req.body;
+        const title = req.body.title !== undefined ? String(req.body.title).trim() : undefined;
+        const { isActive } = req.body;
 
         const banner = await bannerModel.findById(id);
         if (!banner) {
@@ -151,10 +172,16 @@ const updateBanner = async (req, res) => {
             });
         }
 
-        // Check if title is being changed and if new title already exists
-        if (title && title !== banner.title) {
+        if (title !== undefined && !title) {
+            return res.status(400).json({
+                success: false,
+                message: "Banner name is required",
+            });
+        }
+
+        if (title && title.toLowerCase() !== banner.title.toLowerCase()) {
             const existingBanner = await bannerModel.findOne({
-                title: { $regex: new RegExp(`^${title}$`, "i") },
+                title: { $regex: new RegExp(`^${escapeRegex(title)}$`, "i") },
                 _id: { $ne: id },
             });
 
@@ -168,49 +195,30 @@ const updateBanner = async (req, res) => {
 
         let imageUrl = banner.image;
 
-        // Upload new image if provided
         if (req.file) {
             try {
-                // Delete old image from Cloudinary if exists
                 if (banner.image) {
                     await deleteCloudinaryImage(banner.image);
-                };
+                }
 
-                // Upload new image
-                const uploadResult = await cloudinary.uploader.upload(req.file.path, {
-                    folder: "orebi/banners",
-                    resource_type: "image",
-                    transformation: [
-                        { width: 400, height: 400, crop: "fill" },
-                        { quality: "auto", fetch_format: "auto" },
-                    ],
-                });
-                imageUrl = uploadResult.secure_url;
-
+                imageUrl = await uploadBannerImage(req.file.path);
                 cleanupTempFile(req.file.path);
             } catch (uploadError) {
-                if (req.file?.path) {
-                    cleanupTempFile(req.file.path);
-                };
+                cleanupTempFile(req.file.path);
 
                 return res.status(400).json({
                     success: false,
                     message: "Failed to upload image",
                 });
-            };
-        };
+            }
+        }
 
         const updatedBanner = await bannerModel.findByIdAndUpdate(
             id,
             {
                 title: title || banner.title,
-                subtitle: subtitle || banner.subtitle,
-                description: description || banner.description,
-                discount: discount || banner.discount,
-                from: from || banner.from,
-                sale: sale || banner.sale,
                 image: imageUrl,
-                isActive: isActive !== undefined ? isActive : banner.isActive,
+                isActive: parseBoolean(isActive, banner.isActive),
             },
             { new: true }
         );
@@ -226,10 +234,9 @@ const updateBanner = async (req, res) => {
             success: false,
             message: "Server error",
         });
-    };
+    }
 };
 
-// Delete banner (soft delete)
 const deleteBanner = async (req, res) => {
     try {
         const { id } = req.params;
@@ -240,9 +247,13 @@ const deleteBanner = async (req, res) => {
                 success: false,
                 message: "Banner not found",
             });
-        };
+        }
 
-        await bannerModel.findByIdAndUpdate(id, { isActive: false });
+        if (banner.image) {
+            await deleteCloudinaryImage(banner.image);
+        }
+
+        await bannerModel.findByIdAndDelete(id);
 
         res.json({
             success: true,
@@ -254,7 +265,14 @@ const deleteBanner = async (req, res) => {
             success: false,
             message: "Server error",
         });
-    };
+    }
 };
 
-export { createBanner, getBanners, getBanner, updateBanner, deleteBanner };
+export {
+    createBanner,
+    getBanners,
+    getAdminBanners,
+    getBanner,
+    updateBanner,
+    deleteBanner,
+};

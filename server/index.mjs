@@ -27,6 +27,7 @@ const allowedOrigins = [
     "http://localhost:8081", // iOS simulator
     "http://10.0.2.2:8081", // Android emulator
     "http://10.0.2.2:8000", // Android emulator direct access
+    "https://vision-crevice-animator.ngrok-free.dev", // Android emulator direct access
 ].filter(Boolean);
 
 app.use(

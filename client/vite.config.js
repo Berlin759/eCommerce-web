@@ -12,9 +12,9 @@ export default defineConfig({
                 changeOrigin: true,
             },
         },
-        // allowedHosts: [
-        //     // "4b0f6a928378.ngrok-free.app"
-        //     ".ngrok-free.app",
-        // ],
+        allowedHosts: [
+            "vision-crevice-animator.ngrok-free.dev",
+            ".ngrok-free.app",
+        ],
     },
 });

@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback } from "react";
-import { useSelector } from "react-redux";
 import toast from "react-hot-toast";
 import Container from "../components/Container";
 import {
@@ -8,8 +7,9 @@ import {
     FaTrash,
     FaImage,
     FaSearch,
-    FaExternalLinkAlt,
     FaSync,
+    FaToggleOn,
+    FaToggleOff,
 } from "react-icons/fa";
 import { IoMdClose } from "react-icons/io";
 import { serverUrl } from "../../config";
@@ -17,7 +17,6 @@ import api from "../api/axiosInstance";
 import Pagination from "../components/Pagination";
 
 const Banners = () => {
-    const { token } = useSelector((state) => state.auth);
     const [banners, setBanners] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState("");
@@ -25,21 +24,18 @@ const Banners = () => {
     const [editingBanner, setEditingBanner] = useState(null);
     const [formData, setFormData] = useState({
         title: "",
-        subtitle: "",
-        description: "",
-        discount: "",
-        from: "",
-        sale: "",
+        isActive: true,
         image: null,
     });
     const [imagePreview, setImagePreview] = useState("");
     const [submitting, setSubmitting] = useState(false);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(10);
 
-    // Fetch banners
     const fetchBanners = useCallback(async () => {
         try {
             setLoading(true);
-            const response = await api.get(`${serverUrl}/api/banner`);
+            const response = await api.get(`${serverUrl}/api/banner/admin/all`);
             const data = response.data;
 
             if (data.success) {
@@ -53,26 +49,24 @@ const Banners = () => {
                 toast.error(error.response.data.message);
             } else {
                 toast.error("Failed to fetch banners");
-            };
+            }
         } finally {
             setLoading(false);
         }
-    }, [token]);
+    }, []);
 
     useEffect(() => {
         fetchBanners();
     }, [fetchBanners]);
 
-    // Handle form input changes
     const handleInputChange = (e) => {
         const { name, value } = e.target;
         setFormData((prev) => ({
             ...prev,
-            [name]: value,
+            [name]: name === "isActive" ? value === "true" : value,
         }));
     };
 
-    // Handle image upload
     const handleImageChange = (e) => {
         const file = e.target.files[0];
         if (file) {
@@ -84,34 +78,33 @@ const Banners = () => {
         }
     };
 
-    // Handle form submission
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        for (const [key, value] of Object.entries(formData)) {
-            if (!value && key !== "image") {
-                toast.error(`Please fill the ${key} field`);
-                return;
-            };
-        };
+        if (!formData.title.trim()) {
+            toast.error("Please fill the Banner Name field");
+            return;
+        }
 
         if (!formData.image && !editingBanner) {
             toast.error("Banner image is required");
             return;
-        };
+        }
 
         setSubmitting(true);
 
         try {
             const formDataToSend = new FormData();
-
-            Object.entries(formData).forEach(([key, value]) => {
-                if (value !== null) formDataToSend.append(key, value);
-            });
+            formDataToSend.append("title", formData.title.trim());
+            formDataToSend.append("isActive", String(formData.isActive));
+            if (formData.image) {
+                formDataToSend.append("image", formData.image);
+            }
 
             let response;
             if (editingBanner) {
-                response = await api.put(`${serverUrl}/api/banner/${editingBanner._id}`,
+                response = await api.put(
+                    `${serverUrl}/api/banner/${editingBanner._id}`,
                     formDataToSend,
                     {
                         headers: {
@@ -120,15 +113,12 @@ const Banners = () => {
                     },
                 );
             } else {
-                response = await api.post(`${serverUrl}/api/banner`,
-                    formDataToSend,
-                    {
-                        headers: {
-                            "Content-Type": "multipart/form-data",
-                        },
+                response = await api.post(`${serverUrl}/api/banner`, formDataToSend, {
+                    headers: {
+                        "Content-Type": "multipart/form-data",
                     },
-                );
-            };
+                });
+            }
 
             const result = response.data;
 
@@ -136,7 +126,7 @@ const Banners = () => {
                 toast.success(
                     editingBanner
                         ? "Banner updated successfully"
-                        : "Banner created successfully"
+                        : "Banner created successfully",
                 );
                 fetchBanners();
                 closeModal();
@@ -149,13 +139,38 @@ const Banners = () => {
                 toast.error(error.response.data.message);
             } else {
                 toast.error("Failed to save banner");
-            };
+            }
         } finally {
             setSubmitting(false);
         }
     };
 
-    // Handle delete banner
+    const handleToggleStatus = async (banner) => {
+        try {
+            const response = await api.put(`${serverUrl}/api/banner/${banner._id}`, {
+                isActive: !banner.isActive,
+            });
+
+            const data = response.data;
+
+            if (data.success) {
+                toast.success(
+                    banner.isActive ? "Banner set to inactive" : "Banner set to active",
+                );
+                fetchBanners();
+            } else {
+                toast.error(data.message || "Failed to update banner status");
+            }
+        } catch (error) {
+            console.error("Toggle banner status error:", error);
+            if (error.response && error.response.data) {
+                toast.error(error.response.data.message);
+            } else {
+                toast.error("Failed to update banner status");
+            }
+        }
+    };
+
     const handleDelete = async (bannerId) => {
         if (!window.confirm("Are you sure you want to delete this banner?")) {
             return;
@@ -178,21 +193,16 @@ const Banners = () => {
                 toast.error(error.response.data.message);
             } else {
                 toast.error("Failed to delete banner");
-            };
+            }
         }
     };
 
-    // Open modal for create/edit
     const openModal = (banner = null) => {
         if (banner) {
             setEditingBanner(banner);
             setFormData({
                 title: banner.title,
-                subtitle: banner.subtitle,
-                description: banner.description,
-                discount: banner.discount,
-                from: banner.from,
-                sale: banner.sale,
+                isActive: Boolean(banner.isActive),
                 image: null,
             });
             setImagePreview(banner.image);
@@ -200,11 +210,7 @@ const Banners = () => {
             setEditingBanner(null);
             setFormData({
                 title: "",
-                subtitle: "",
-                description: "",
-                discount: "",
-                from: "",
-                sale: "",
+                isActive: true,
                 image: null,
             });
             setImagePreview("");
@@ -212,28 +218,19 @@ const Banners = () => {
         setShowModal(true);
     };
 
-    // Close modal
     const closeModal = () => {
         setShowModal(false);
         setEditingBanner(null);
         setFormData({
             title: "",
-            subtitle: "",
-            description: "",
-            discount: "",
-            from: "",
-            sale: "",
+            isActive: true,
             image: null,
         });
         setImagePreview("");
     };
 
-    // Filter banners based on search
-    const [currentPage, setCurrentPage] = useState(1);
-    const [itemsPerPage, setItemsPerPage] = useState(10);
-
     const filteredBanners = banners.filter((banner) =>
-        banner.title.toLowerCase().includes(searchTerm.toLowerCase())
+        banner.title?.toLowerCase().includes(searchTerm.toLowerCase()),
     );
 
     useEffect(() => {
@@ -242,19 +239,29 @@ const Banners = () => {
 
     const paginatedBanners = filteredBanners.slice(
         (currentPage - 1) * itemsPerPage,
-        currentPage * itemsPerPage
+        currentPage * itemsPerPage,
     );
+
+    const statusBadge = (isActive) =>
+        isActive ? (
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700">
+                Active
+            </span>
+        ) : (
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700">
+                Inactive
+            </span>
+        );
 
     return (
         <Container>
             <div className="space-y-6">
-                {/* Header */}
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
                         <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
                             Banners
                         </h1>
-                        <p className="text-gray-600 mt-1">Manage product banners</p>
+                        <p className="text-gray-600 mt-1">Manage home page banners</p>
                     </div>
                     <div className="flex items-center gap-3">
                         <button
@@ -275,7 +282,6 @@ const Banners = () => {
                     </div>
                 </div>
 
-                {/* Search */}
                 <div className="flex flex-col sm:flex-row gap-4">
                     <div className="relative flex-1">
                         <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
@@ -289,10 +295,8 @@ const Banners = () => {
                     </div>
                 </div>
 
-                {/* Loading State */}
                 {loading ? (
                     <>
-                        {/* Skeleton for table view on large screens */}
                         <div className="hidden lg:block bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
                             <div className="overflow-x-auto">
                                 <table className="w-full">
@@ -302,24 +306,12 @@ const Banners = () => {
                                                 Image
                                             </th>
                                             <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                Banner Title
+                                                Banner Name
                                             </th>
                                             <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                Banner Sub Title
+                                                Status
                                             </th>
-                                            <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                Banner Description
-                                            </th>
-                                            <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                Banner Discount
-                                            </th>
-                                            <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                Banner From
-                                            </th>
-                                            <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                Banner Sale Type
-                                            </th>
-                                            <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            <th className="px-6 py-4 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                                                 Actions
                                             </th>
                                         </tr>
@@ -328,28 +320,17 @@ const Banners = () => {
                                         {[...Array(8)].map((_, index) => (
                                             <tr key={index} className="animate-pulse">
                                                 <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="w-12 h-12 bg-gray-200 rounded-lg"></div>
+                                                    <div className="w-24 h-14 bg-gray-200 rounded-lg"></div>
                                                 </td>
                                                 <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="h-4 bg-gray-200 rounded w-24"></div>
+                                                    <div className="h-4 bg-gray-200 rounded w-32"></div>
                                                 </td>
                                                 <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="h-4 bg-gray-200 rounded w-24"></div>
+                                                    <div className="h-6 bg-gray-200 rounded w-16"></div>
                                                 </td>
                                                 <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="h-4 bg-gray-200 rounded w-24"></div>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="h-4 bg-gray-200 rounded w-24"></div>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="h-4 bg-gray-200 rounded w-24"></div>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="h-4 bg-gray-200 rounded w-24"></div>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="flex gap-2">
+                                                    <div className="flex gap-2 justify-end">
+                                                        <div className="h-8 bg-gray-200 rounded w-16"></div>
                                                         <div className="h-8 bg-gray-200 rounded w-16"></div>
                                                         <div className="h-8 bg-gray-200 rounded w-16"></div>
                                                     </div>
@@ -361,7 +342,6 @@ const Banners = () => {
                             </div>
                         </div>
 
-                        {/* Skeleton for card view on small screens */}
                         <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-6">
                             {[...Array(6)].map((_, index) => (
                                 <div
@@ -371,11 +351,7 @@ const Banners = () => {
                                     <div className="w-full h-48 bg-gray-200"></div>
                                     <div className="p-4 space-y-3">
                                         <div className="h-4 bg-gray-200 rounded"></div>
-                                        <div className="h-4 bg-gray-200 rounded"></div>
-                                        <div className="h-4 bg-gray-200 rounded"></div>
-                                        <div className="h-4 bg-gray-200 rounded"></div>
-                                        <div className="h-4 bg-gray-200 rounded"></div>
-                                        <div className="h-4 bg-gray-200 rounded"></div>
+                                        <div className="h-6 bg-gray-200 rounded w-16"></div>
                                         <div className="flex gap-2">
                                             <div className="h-8 bg-gray-200 rounded w-16"></div>
                                             <div className="h-8 bg-gray-200 rounded w-16"></div>
@@ -394,7 +370,7 @@ const Banners = () => {
                         <p className="text-gray-500 mb-6">
                             {searchTerm
                                 ? "Try adjusting your search terms"
-                                : "Start by creating your first banners"}
+                                : "Start by creating your first banner"}
                         </p>
                         {!searchTerm && (
                             <button
@@ -407,7 +383,6 @@ const Banners = () => {
                     </div>
                 ) : (
                     <>
-                        {/* Table view for large screens */}
                         <div className="hidden lg:block bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
                             <div className="overflow-x-auto">
                                 <table className="w-full">
@@ -417,22 +392,10 @@ const Banners = () => {
                                                 Image
                                             </th>
                                             <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                Banner Title
+                                                Banner Name
                                             </th>
                                             <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                Banner Sub Title
-                                            </th>
-                                            <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                Banner Description
-                                            </th>
-                                            <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                Banner Discount
-                                            </th>
-                                            <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                Banner From
-                                            </th>
-                                            <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                Banner Sale Type
+                                                Status
                                             </th>
                                             <th className="px-6 py-4 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                                                 Actions
@@ -449,7 +412,7 @@ const Banners = () => {
                                                     <img
                                                         src={banner.image}
                                                         alt={banner.title}
-                                                        className="w-12 h-12 object-cover rounded-lg border border-gray-200"
+                                                        className="w-24 h-14 object-cover rounded-lg border border-gray-200"
                                                     />
                                                 </td>
                                                 <td className="px-6 py-4 whitespace-nowrap">
@@ -458,29 +421,7 @@ const Banners = () => {
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="text-sm font-medium text-gray-900">
-                                                        {banner.subtitle}
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="text-sm font-medium text-gray-900">
-                                                        {banner.description}
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="text-sm font-medium text-gray-900">
-                                                        {banner.discount}
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="text-sm font-medium text-gray-900">
-                                                        {banner.from}
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-4 whitespace-nowrap">
-                                                    <div className="text-sm font-medium text-gray-900">
-                                                        {banner.sale}
-                                                    </div>
+                                                    {statusBadge(banner.isActive)}
                                                 </td>
                                                 <td className="px-6 py-4 whitespace-nowrap">
                                                     <div className="flex gap-2 justify-end">
@@ -490,6 +431,28 @@ const Banners = () => {
                                                         >
                                                             <FaEdit className="text-xs" />
                                                             Edit
+                                                        </button>
+                                                        <button
+                                                            onClick={() => handleToggleStatus(banner)}
+                                                            className={`flex items-center gap-1 px-3 py-1.5 text-sm rounded-md transition-colors ${
+                                                                banner.isActive
+                                                                    ? "bg-yellow-50 text-yellow-700 hover:bg-yellow-100"
+                                                                    : "bg-green-50 text-green-700 hover:bg-green-100"
+                                                            }`}
+                                                            title={
+                                                                banner.isActive
+                                                                    ? "Set Inactive"
+                                                                    : "Set Active"
+                                                            }
+                                                        >
+                                                            {banner.isActive ? (
+                                                                <FaToggleOn className="text-sm" />
+                                                            ) : (
+                                                                <FaToggleOff className="text-sm" />
+                                                            )}
+                                                            {banner.isActive
+                                                                ? "Inactive"
+                                                                : "Active"}
                                                         </button>
                                                         <button
                                                             onClick={() => handleDelete(banner._id)}
@@ -507,7 +470,6 @@ const Banners = () => {
                             </div>
                         </div>
 
-                        {/* Card view for small screens */}
                         <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-6">
                             {paginatedBanners.map((banner) => (
                                 <div
@@ -521,32 +483,35 @@ const Banners = () => {
                                             className="w-full h-48 object-cover"
                                         />
                                     </div>
-                                    <div className="p-4">
-                                        <h3 className="font-semibold text-gray-900 mb-1">
-                                            {banner.title}
-                                        </h3>
-                                        <h3 className="font-semibold text-gray-900 mb-1">
-                                            {banner.subtitle}
-                                        </h3>
-                                        <h3 className="font-semibold text-gray-900 mb-1">
-                                            {banner.description}
-                                        </h3>
-                                        <h3 className="font-semibold text-gray-900 mb-1">
-                                            {banner.discount}
-                                        </h3>
-                                        <h3 className="font-semibold text-gray-900 mb-1">
-                                            {banner.from}
-                                        </h3>
-                                        <h3 className="font-semibold text-gray-900 mb-1">
-                                            {banner.sale}
-                                        </h3>
-                                        <div className="flex gap-2">
+                                    <div className="p-4 space-y-3">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <h3 className="font-semibold text-gray-900">
+                                                {banner.title}
+                                            </h3>
+                                            {statusBadge(banner.isActive)}
+                                        </div>
+                                        <div className="flex flex-wrap gap-2">
                                             <button
                                                 onClick={() => openModal(banner)}
                                                 className="flex items-center gap-1 px-3 py-1.5 text-sm bg-blue-50 text-blue-600 rounded hover:bg-blue-100 transition-colors"
                                             >
                                                 <FaEdit />
                                                 Edit
+                                            </button>
+                                            <button
+                                                onClick={() => handleToggleStatus(banner)}
+                                                className={`flex items-center gap-1 px-3 py-1.5 text-sm rounded transition-colors ${
+                                                    banner.isActive
+                                                        ? "bg-yellow-50 text-yellow-700 hover:bg-yellow-100"
+                                                        : "bg-green-50 text-green-700 hover:bg-green-100"
+                                                }`}
+                                            >
+                                                {banner.isActive ? (
+                                                    <FaToggleOn />
+                                                ) : (
+                                                    <FaToggleOff />
+                                                )}
+                                                {banner.isActive ? "Inactive" : "Active"}
                                             </button>
                                             <button
                                                 onClick={() => handleDelete(banner._id)}
@@ -574,7 +539,6 @@ const Banners = () => {
                     </>
                 )}
 
-                {/* Modal */}
                 {showModal && (
                     <div
                         className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
@@ -598,10 +562,9 @@ const Banners = () => {
                             </div>
 
                             <form onSubmit={handleSubmit} className="p-6 space-y-4">
-                                {/* Title */}
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Banner Title *
+                                        Banner Name *
                                     </label>
                                     <input
                                         type="text"
@@ -609,89 +572,26 @@ const Banners = () => {
                                         value={formData.title}
                                         onChange={handleInputChange}
                                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
-                                        placeholder="Enter banner title"
+                                        placeholder="Enter banner name"
                                         required
                                     />
                                 </div>
-                                {/* Sub-Title */}
+
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Banner Sub-Title *
+                                        Banner Status *
                                     </label>
-                                    <input
-                                        type="text"
-                                        name="subtitle"
-                                        value={formData.subtitle}
+                                    <select
+                                        name="isActive"
+                                        value={String(formData.isActive)}
                                         onChange={handleInputChange}
                                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
-                                        placeholder="Enter banner sub-title"
-                                        required
-                                    />
-                                </div>
-                                {/* Description */}
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Banner Description *
-                                    </label>
-                                    <input
-                                        type="text"
-                                        name="description"
-                                        value={formData.description}
-                                        onChange={handleInputChange}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
-                                        placeholder="Enter banner description"
-                                        required
-                                    />
-                                </div>
-                                {/* Discount */}
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Banner discount *
-                                    </label>
-                                    <input
-                                        type="text"
-                                        name="discount"
-                                        value={formData.discount}
-                                        onChange={handleInputChange}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
-                                        placeholder="Enter discount Text"
-                                        required
-                                    />
-                                    <span className="block text-sm font-small text-gray-500 mt-1">
-                                        (Ex. "Up to 40% off", "₹250 off", "Free shipping")
-                                    </span>
-                                </div>
-                                {/* from Amount */}
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Banner from Amount *
-                                    </label>
-                                    <input
-                                        type="text"
-                                        name="from"
-                                        value={formData.from}
-                                        onChange={handleInputChange}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
-                                        placeholder="Enter banner from amount"
-                                        required
-                                    />
-                                </div>
-                                {/* Sale Text */}
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Banner Sale Type *
-                                    </label>
-                                    <input
-                                        type="text"
-                                        name="sale"
-                                        value={formData.sale}
-                                        onChange={handleInputChange}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-black focus:border-transparent"
-                                        placeholder="Enter banner sale Type"
-                                        required
-                                    />
-                                    <span className="block text-sm font-small text-gray-500 mt-1">
-                                        (Ex. "Limited Time", "Special Offer", "Weekend Deal")
+                                    >
+                                        <option value="true">Active</option>
+                                        <option value="false">Inactive</option>
+                                    </select>
+                                    <span className="block text-sm text-gray-500 mt-1">
+                                        Inactive banners will not appear on the home page
                                     </span>
                                 </div>
 
@@ -710,7 +610,7 @@ const Banners = () => {
                                             <img
                                                 src={imagePreview}
                                                 alt="Preview"
-                                                className="w-32 h-32 object-cover rounded-lg border"
+                                                className="w-full h-40 object-cover rounded-lg border"
                                             />
                                         </div>
                                     )}
@@ -729,7 +629,11 @@ const Banners = () => {
                                         disabled={submitting}
                                         className="flex-1 px-4 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition-colors disabled:opacity-50"
                                     >
-                                        {submitting ? "Saving..." : editingBanner ? "Update" : "Create"}
+                                        {submitting
+                                            ? "Saving..."
+                                            : editingBanner
+                                              ? "Update"
+                                              : "Create"}
                                     </button>
                                 </div>
                             </form>

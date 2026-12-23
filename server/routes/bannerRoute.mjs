@@ -2,6 +2,7 @@ import express from "express";
 import {
     createBanner,
     getBanners,
+    getAdminBanners,
     getBanner,
     updateBanner,
     deleteBanner,
@@ -18,6 +19,7 @@ bannerRouter.get(`${routeValue}`, getBanners);
 bannerRouter.get(`${routeValue}/:id`, getBanner);
 
 // Admin only routes
+bannerRouter.get(`${routeValue}/admin/all`, adminAuth, getAdminBanners);
 bannerRouter.post(
     `${routeValue}`,
     adminAuth,
